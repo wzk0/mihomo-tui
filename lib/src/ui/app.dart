@@ -4,6 +4,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:yaml/yaml.dart';
+
 import '../model/profile.dart';
 import '../model/profile_info.dart';
 import '../model/settings.dart';
@@ -754,6 +756,7 @@ class App implements AppContext {
           KeyHint('d', '删除'),
           KeyHint('e', '编辑订阅信息（名称 / 订阅地址）'),
           KeyHint('E', '编辑订阅配置文件（profiles/<名称>.yaml）'),
+          KeyHint('o', '编辑自定义规则（订阅更新不会覆盖）'),
           KeyHint('i', '查看配置详情'),
           KeyHint('双击', '启用订阅'),
         ],
@@ -1658,6 +1661,53 @@ class App implements AppContext {
         toast('添加失败：${error.message}', level: ToastLevel.error);
       }
     });
+  }
+
+  @override
+  Future<void> editOverride(Profile profile) async {
+    repo.ensureOverride(profile.name);
+    final file = repo.overrideFile(profile.name);
+    final edited = await _runEditor(file);
+    if (edited == null) return;
+    repo.invalidateCache(profile.name);
+    if (edited.isNotEmpty) {
+      toast(edited, level: ToastLevel.error);
+      return;
+    }
+    // Validate before telling the user it worked.
+    try {
+      final content = File(file).readAsStringSync();
+      if (content.trim().isNotEmpty) {
+        final dynamic parsed = loadYaml(content);
+        if (parsed is! YamlMap) {
+          throw const FormatException('顶层必须是映射（map）');
+        }
+      }
+    } on YamlException catch (error) {
+      toast('自定义规则 YAML 无效：${error.message}', level: ToastLevel.error);
+      return;
+    } on FormatException catch (error) {
+      toast('自定义规则无效：${error.message}', level: ToastLevel.error);
+      return;
+    }
+    toast('已保存自定义规则', level: ToastLevel.success);
+    if (profile.name == repo.activeName) {
+      confirm(
+        title: '重新应用配置',
+        message: '自定义规则已保存，是否复制到 config.yaml 并重启核心？',
+        confirmLabel: '应用',
+        onConfirm: () {
+          try {
+            repo.activate(profile);
+            _activeInfoKey = null;
+            unawaited(restartCore());
+          } catch (error) {
+            toast('应用失败：$error', level: ToastLevel.error);
+          }
+        },
+      );
+    }
+    await _refreshServices();
   }
 
   @override

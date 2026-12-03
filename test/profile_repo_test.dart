@@ -223,6 +223,27 @@ void main() {
     expect(File(repo.profileFile('pm')).existsSync(), isFalse);
   });
 
+  test('activate merges the user override and survives updates', () async {
+    final repo = buildRepo();
+    await repo.add(name: 'pm', url: baseUrl);
+    repo.ensureOverride('pm');
+    File(repo.overrideFile('pm')).writeAsStringSync('''
+prepend-rules:
+  - DOMAIN-SUFFIX,first.example,DIRECT
+rules:
+  - DOMAIN-SUFFIX,custom.example,REJECT
+''');
+    repo.activate(repo.profiles.single);
+    var config = File(repo.paths.mihomoConfigFile).readAsStringSync();
+    expect(config, contains('DOMAIN-SUFFIX,custom.example,REJECT'));
+    expect(config, contains('DOMAIN-SUFFIX,first.example,DIRECT'));
+    // Updating the subscription must not lose the override.
+    await repo.update(repo.profiles.single);
+    repo.activate(repo.profiles.single);
+    config = File(repo.paths.mihomoConfigFile).readAsStringSync();
+    expect(config, contains('DOMAIN-SUFFIX,custom.example,REJECT'));
+  });
+
   test('data survives a reload from disk', () async {
     final repo = buildRepo();
     await repo.add(name: 'pm', url: baseUrl);

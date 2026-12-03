@@ -69,7 +69,7 @@ class SettingsView extends View {
       _Row(
         '编辑器',
         settings.editor ?? AppPaths.defaultEditor,
-        '编辑订阅时使用，支持带参数（如 "code -w"）',
+        '编辑订阅与自定义规则时使用，留空默认 nano',
         editable: true,
         onEdit: (value) => _apply(
             app,

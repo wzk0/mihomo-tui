@@ -386,6 +386,7 @@ class DashboardView extends View {
         used: profile.trafficUsed,
         total: profile.trafficTotal,
         expire: profile.trafficExpireAt,
+        barWidth: 10,
       );
       if (summary != null) {
         final fraction = summary.fraction;

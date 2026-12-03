@@ -75,6 +75,9 @@ abstract class AppContext {
   /// Edits the downloaded subscription file (`profiles/<name>.yaml`).
   Future<void> editProfile(Profile profile);
 
+  /// Edits the user override file (`<name>.override.yaml`).
+  Future<void> editOverride(Profile profile);
+
   /// Edits the config mihomo actually loads (`<home>/config.yaml`).
   Future<void> editActiveConfig();
 

@@ -77,6 +77,7 @@ class AppPaths {
       if (value != null && value.trim().isNotEmpty) return value.trim();
     }
     if (Platform.isWindows) return 'notepad';
+    if (canRun('nano')) return 'nano';
     return 'vi';
   }
 

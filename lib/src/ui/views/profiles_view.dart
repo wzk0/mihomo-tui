@@ -37,6 +37,7 @@ class ProfilesView extends View {
         KeyHint('d', '删除'),
         KeyHint('e', '订阅信息'),
         KeyHint('E', '编辑 YAML'),
+        KeyHint('o', '自定义规则'),
       ];
 
   @override
@@ -212,6 +213,13 @@ class ProfilesView extends View {
         null,
       ));
     }
+    rows.add((
+      '规则',
+      app.repo.hasOverride(profile.name)
+          ? '已自定义（${app.repo.overrideFile(profile.name)}）'
+          : '未自定义（按 o 添加，订阅更新不会覆盖）',
+      app.repo.hasOverride(profile.name) ? theme.accentSoft : theme.muted,
+    ));
     rows.add((
       '文件',
       '${app.repo.profileFile(profile.name)}'
@@ -428,6 +436,10 @@ class ProfilesView extends View {
     }
     if (event.isCharExact('e')) {
       unawaited(app.editProfileMeta(profile));
+      return true;
+    }
+    if (event.isChar('o')) {
+      unawaited(app.editOverride(profile));
       return true;
     }
     if (event.isChar('i')) {

@@ -761,8 +761,9 @@ class InfoOverlay extends Overlay {
     final theme = painter.theme;
     final width =
         painter.width - 8 < 40 ? painter.width - 2 : painter.width - 8;
-    final height =
-        painter.height - 4 < 12 ? painter.height - 2 : painter.height - 4;
+    // Size to the content so short messages do not open a mostly empty box.
+    final desired = lines.length + 4;
+    final height = desired > painter.height - 2 ? painter.height - 2 : desired;
     final rect = centeredRect(painter.width, painter.height, width, height);
     painter.fill(rect, Style(bg: theme.panelAlt));
     painter.drawBox(rect, focused: true, title: title);

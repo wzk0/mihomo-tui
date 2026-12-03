@@ -167,7 +167,9 @@ class ProxiesView extends View {
       rightRect.width - 2,
       rightRect.height - 2,
     );
-    final nodeRows = innerRight.height;
+    // Keep the last row for the hint line inside the node pane.
+    final footerRows = rightRect.height > 6 ? 1 : 0;
+    final nodeRows = innerRight.height - footerRows;
     _nodeList.bind(total: nodes.length, visible: nodeRows);
     _nodeList.ensureVisible();
     final visibleNodes = math.min(nodeRows, nodes.length - _nodeList.scroll);

@@ -10,6 +10,7 @@ import '../model/profile_info.dart';
 import '../model/settings.dart';
 import 'downloader.dart';
 import '../util/url.dart';
+import 'config_merge.dart';
 import 'paths.dart';
 import 'store.dart';
 
@@ -47,6 +48,34 @@ class ProfileRepository {
 
   String profileFile(String name) =>
       '${paths.profilesDir}${Platform.pathSeparator}$name.yaml';
+
+  /// User overrides that survive subscription updates (`rules` etc.).
+  String overrideFile(String name) =>
+      '${paths.profilesDir}${Platform.pathSeparator}$name.override.yaml';
+
+  bool hasOverride(String name) {
+    final file = File(overrideFile(name));
+    return file.existsSync() && file.readAsStringSync().trim().isNotEmpty;
+  }
+
+  static const String overrideTemplate = '''
+# 自定义覆盖（订阅更新不会覆盖本文件）
+# 生效方式：启用订阅时合并到 config.yaml
+#   rules / proxies / proxy-groups      -> 追加到订阅内容之后
+#   prepend-rules / prepend-proxies      -> 插入到最前面
+#   其它键（mode、dns、tun 等）           -> 深度合并，冲突时以本文件为准
+rules:
+  - DOMAIN-SUFFIX,example.com,DIRECT
+''';
+
+  /// Creates the override file with a template when it does not exist yet.
+  void ensureOverride(String name) {
+    final file = File(overrideFile(name));
+    if (file.existsSync()) return;
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(overrideTemplate);
+    invalidateCache(name);
+  }
 
   bool profileExists(String name) => File(profileFile(name)).existsSync();
 
@@ -282,7 +311,21 @@ class ProfileRepository {
         target.copySync('${target.path}.bak');
       } catch (_) {}
     }
-    source.copySync(target.path);
+    // Merge the user override (if any) so custom rules survive updates.
+    if (hasOverride(profile.name)) {
+      final merged = applyOverride(
+        source.readAsStringSync(),
+        File(overrideFile(profile.name)).readAsStringSync(),
+      );
+      try {
+        ProfileInfo.parse(merged);
+      } on FormatException catch (error) {
+        throw ProfileException('合并自定义规则后配置无效：${error.message}');
+      }
+      target.writeAsStringSync(merged);
+    } else {
+      source.copySync(target.path);
+    }
     data.active = profile.name;
     _persist();
   }

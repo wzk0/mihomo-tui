@@ -37,10 +37,11 @@ TrafficSummary? summarizeTraffic({
   if (used != null && total != null && total > 0) {
     final remaining = total - used < 0 ? 0 : total - used;
     parts.add(
-      '已用 ${formatBytes(used)} / ${formatBytes(total)} | 剩余 ${formatBytes(remaining)}',
+      '已用 ${formatBytesShort(used)} / ${formatBytesShort(total)}'
+      ' | 剩余 ${formatBytesShort(remaining)}',
     );
   } else if (used != null) {
-    parts.add('已用 ${formatBytes(used)}');
+    parts.add('已用 ${formatBytesShort(used)}');
   }
   if (expire != null) {
     final days = expire.difference(DateTime.now()).inDays;
