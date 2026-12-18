@@ -48,6 +48,8 @@ dart compile exe bin/mihomo_tui.dart -o build/mihomo-tui   # Windows 用 -o buil
 mihomo-tui 没有内置内核，可以自行下载指定路径，程序内也有下载与更新内核的功能。
 
 - 🧩 设置页「更新内核」：先查最新版，已是最新就不再下载；自动识别平台与架构（`linux-amd64`、`linux-arm64`、`linux-armv7`、`windows-amd64`、`windows-arm64`），旧文件备份为 `.bak`
+- 在概览或设置中选择「更新 GEO 数据库」，核对控制器地址后确认。需要由 mihomo-tui 管理的运行中核心和可用的控制器。由核心按当前配置更新 GeoSite / GeoIP，下载源取决于核心配置。
+- 设置页按 `/` 或点击搜索栏，输入 `geo` 等关键词实时筛选。用上下键选择，回车打开，`Esc` 清除搜索。
 - 🪞 「下载镜像」里可选直连或 ghproxy / gh-proxy / akams，并显示每个镜像的连通性检测结果
 - 💻 命令行：`mihomo-tui --update-core --mirror gh-proxy`
 

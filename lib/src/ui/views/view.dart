@@ -18,6 +18,8 @@ abstract class View {
   void draw(AppContext app, Painter painter, Rect area,
       {required bool focused});
 
+  bool get editingText => false;
+
   /// Returns true when the event was consumed.
   bool onKey(AppContext app, KeyEvent event);
 

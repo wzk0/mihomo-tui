@@ -146,6 +146,12 @@ class MihomoApi {
     }
   }
 
+  Future<void> updateGeo() async {
+    await _request('POST', _uri('/upgrade/geo'),
+        body: const {'path': '', 'payload': ''},
+        timeout: const Duration(minutes: 5));
+  }
+
   Future<bool> ping() async {
     try {
       await _request('GET', _uri('/version'));

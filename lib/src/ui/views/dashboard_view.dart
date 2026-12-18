@@ -67,6 +67,12 @@ class DashboardView extends View {
         hint: '让运行中的 mihomo 热重载 config.yaml',
         run: app.reloadConfig,
       ),
+      _Action(
+        '更新 GEO 数据库',
+        enabled: app.geoUnavailable == null,
+        hint: app.geoUnavailable ?? 'GeoSite / GeoIP',
+        run: app.updateGeo,
+      ),
       for (final item in const ['rule', 'global', 'direct'])
         _Action(
           '切换模式：$item',
@@ -206,9 +212,15 @@ class DashboardView extends View {
         final action = actions[index];
         final selected = index == _list.selected;
         final rowRect = Rect(card.x + 1, card.y + 1 + row, card.width - 2, 1);
-        final baseStyle = selected
-            ? theme.selectionStyle()
-            : Style(fg: theme.muted, bg: theme.panel);
+        final baseStyle = Style(
+          fg: action.enabled ? theme.text : theme.muted,
+          bg: selected ? theme.selection : theme.panel,
+          bold: selected,
+        );
+        if (selected) painter.fill(rowRect, baseStyle);
+        final marker = action.enabled ? action.marker : '不可用';
+        final end =
+            rowRect.right - 2 - (marker == null ? 0 : textWidth(marker) + 1);
         painter.text(
           rowRect.x + 1,
           rowRect.y,
@@ -218,18 +230,20 @@ class DashboardView extends View {
         painter.text(
           rowRect.x + 3,
           rowRect.y,
-          truncate(action.label, rowRect.width - 12),
+          truncate(action.label, end - rowRect.x - 3),
           baseStyle,
         );
-        if (action.marker != null) {
+        if (marker != null) {
           painter.text(
-            rowRect.right - textWidth(action.marker!) - 2,
+            rowRect.right - textWidth(marker) - 2,
             rowRect.y,
-            action.marker!,
+            marker,
             Style(
-              fg: action.markerActive ? theme.green : theme.muted,
+              fg: action.enabled && action.markerActive
+                  ? theme.green
+                  : theme.muted,
               bg: baseStyle.bg,
-              bold: action.markerActive,
+              bold: action.enabled && action.markerActive,
             ),
           );
         }
@@ -238,7 +252,7 @@ class DashboardView extends View {
           painter.text(
             rowRect.x + 26,
             rowRect.y,
-            truncate(hint, rowRect.right - (rowRect.x + 26) - 2),
+            truncate(hint, end - rowRect.x - 26),
             Style(fg: theme.muted, bg: baseStyle.bg),
           );
         }
@@ -263,7 +277,7 @@ class DashboardView extends View {
       painter.drawBox(
         card,
         focused: focused,
-        title: '快捷操作',
+        title: '快捷操作  ${_list.selected + 1}/${actions.length}',
         borderStyle: Style(
           fg: focused ? theme.borderFocus : theme.border,
           bg: theme.panel,
@@ -279,6 +293,7 @@ class DashboardView extends View {
   }
 
   String _disabledReason(AppContext app, String label) {
+    if (label == '更新 GEO 数据库') return app.geoUnavailable ?? '当前不可用';
     if (label.contains('核心') && app.coreStatus?.binaryPath == null) {
       return '未找到 mihomo 可执行文件，请在设置中指定';
     }

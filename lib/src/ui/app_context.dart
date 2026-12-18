@@ -117,6 +117,8 @@ abstract class AppContext {
   /// mirror) and installs it over the current binary.
   Future<void> updateCore();
 
+  Future<void> updateGeo();
+
   /// Reachability results per mirror id (may be empty / stale).
   Map<String, MirrorProbe> get mirrorProbes;
 
@@ -133,4 +135,14 @@ abstract class AppContext {
   /// Downloads a profile's config into mihomo's config.yaml and optionally
   /// starts the core.
   Future<void> addProfileInteractive();
+}
+
+extension GeoAvailability on AppContext {
+  String? get geoUnavailable {
+    final status = coreStatus;
+    if (status == null || !status.running) return '核心未运行';
+    if (!status.pidFromFile) return '外部核心，请通过 mihomo-tui 启动核心';
+    if (!apiOnline) return '控制器未连接';
+    return null;
+  }
 }

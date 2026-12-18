@@ -25,6 +25,19 @@ import 'view.dart';
 class SettingsView extends View {
   final ListState _list = ListState();
 
+  String? _query;
+  int _beforeSearch = 0;
+
+  @override
+  bool get editingText => _query != null;
+
+  void _filter(String? query) {
+    if (_query == null) _beforeSearch = _list.selected;
+    _query = query;
+    _list.reset();
+    if (query == null) _list.selected = _beforeSearch;
+  }
+
   @override
   String get label => '设置';
 
@@ -32,16 +45,23 @@ class SettingsView extends View {
   String get title => '设置';
 
   @override
-  List<KeyHint> hints(AppContext app) => const [
-        KeyHint('上下', '选择'),
-        KeyHint('Enter', '编辑'),
-        KeyHint('d', '自动检测核心'),
-        KeyHint('i', '关于'),
-      ];
+  List<KeyHint> hints(AppContext app) => editingText
+      ? const [
+          KeyHint('Esc', '清除搜索'),
+          KeyHint('上下', '选择'),
+          KeyHint('Enter', '执行')
+        ]
+      : const [
+          KeyHint('/', '搜索'),
+          KeyHint('上下', '选择'),
+          KeyHint('Enter', '打开'),
+          KeyHint('d', '自动检测核心'),
+          KeyHint('i', '关于'),
+        ];
 
   List<_Row> _rows(AppContext app) {
     final settings = app.settings;
-    return [
+    final rows = [
       _Row(
         'mihomo 可执行文件',
         settings.mihomoBin ?? '自动检测',
@@ -84,6 +104,13 @@ class SettingsView extends View {
         '从 GitHub 官方获取与当前平台/架构匹配的内核（${CoreUpdater.platformLabel}）',
         action: true,
         onActivate: () => unawaited(app.updateCore()),
+      ),
+      _Row(
+        '更新 GEO 数据库',
+        app.geoUnavailable ?? 'GeoSite / GeoIP',
+        '按核心配置更新 GeoSite 域名和 GeoIP 地址库，供自定义规则使用',
+        action: true,
+        onActivate: () => unawaited(app.updateGeo()),
       ),
       _Row(
         '下载镜像',
@@ -163,6 +190,12 @@ class SettingsView extends View {
       _Row('关于', '$appName $appVersion', '终端界面 | 鼠标与键盘均可操作',
           action: true, onActivate: () => _about(app)),
     ];
+    final query = _query?.trim().toLowerCase() ?? '';
+    if (query.isEmpty) return rows;
+    return rows
+        .where((row) =>
+            '${row.label} ${row.description}'.toLowerCase().contains(query))
+        .toList();
   }
 
   String _mirrorValue(AppContext app) {
@@ -194,82 +227,89 @@ class SettingsView extends View {
   }) {
     final theme = app.theme;
     final rows = _rows(app);
-    final inner = Rect(area.x + 1, area.y + 1, area.width - 2, area.height - 2);
-    final labelWidth = (inner.width * 0.28).round().clamp(14, 30);
-
-    // Rows take two lines plus a separating blank line; compute capacity from
-    // the real height so the list never leaves a blank row behind.
-    var capacity = 0;
-    var used = 0;
-    while (used + (capacity == 0 ? 2 : 3) <= inner.height) {
-      used += capacity == 0 ? 2 : 3;
-      capacity++;
-    }
-    if (capacity < 1) capacity = 1;
+    final inner = area.inset(1, 1);
+    if (inner.height < 1 || inner.width < 12) return;
+    final detailHeight = inner.height >= 7 ? 3 : 0;
+    final searchHeight = inner.height >= 4 ? 1 : 0;
+    final capacity = inner.height - detailHeight - searchHeight;
     _list.bind(total: rows.length, visible: capacity);
     _list.ensureVisible();
-
-    var y = inner.y;
+    final muted = Style(fg: theme.muted, bg: theme.panel);
+    final accent = Style(fg: theme.accent, bg: theme.panel, bold: true);
+    if (searchHeight > 0) {
+      final search = editingText ? '搜索  $_query▏' : '/ 搜索设置';
+      painter.text(inner.x + 1, inner.y, truncate(search, inner.width - 9),
+          editingText ? accent : muted);
+      painter.hit(Rect(inner.x, inner.y, inner.width - 8, 1),
+          id: 'searchSettings', onPress: () {
+        if (!editingText) _filter('');
+      });
+      if (editingText) {
+        painter.text(inner.right - 8, inner.y, '清除 ×', accent);
+        painter.hit(Rect(inner.right - 8, inner.y, 8, 1),
+            id: 'clearSettings', onPress: () => _filter(null));
+      }
+    }
+    final start = inner.y + searchHeight;
+    final labelWidth = math.min(22, inner.width ~/ 2);
     final visible = math.min(capacity, rows.length - _list.scroll);
+    if (rows.isEmpty) {
+      painter.text(inner.x + 1, start, '无匹配项，按 Esc 清除搜索', muted,
+          maxWidth: inner.width - 2);
+    }
     for (var row = 0; row < visible; row++) {
       final index = _list.scroll + row;
       final entry = rows[index];
       final selected = index == _list.selected;
-      const rowHeight = 2;
-      final rowStyle = selected
-          ? theme.selectionStyle()
-          : Style(fg: theme.muted, bg: theme.panel);
+      final y = start + row;
+      final rect = Rect(inner.x, y, inner.width, 1);
+      final bg = selected ? theme.selection : theme.panel;
+      if (selected) {
+        painter.fill(rect, Style(bg: bg));
+        painter.text(inner.x, y, '▸', Style(fg: theme.accent, bg: bg));
+      }
+      painter.text(inner.x + 2, y, truncate(entry.label, labelWidth - 1),
+          Style(fg: theme.text, bg: bg, bold: selected));
       painter.text(
-        inner.x,
-        y,
-        selected ? '>' : ' ',
-        Style(fg: theme.accent, bg: rowStyle.bg),
-      );
-      painter.text(
-        inner.x + 2,
-        y,
-        truncate(entry.label, labelWidth),
-        Style(
-            fg: selected ? theme.text : theme.muted,
-            bg: rowStyle.bg,
-            bold: selected),
-      );
-      final valueStyle = Style(
-        fg: entry.editable
-            ? theme.accentSoft
-            : (selected ? theme.text : theme.muted),
-        bg: rowStyle.bg,
-      );
-      painter.text(
-        inner.x + 2 + labelWidth,
-        y,
-        truncate(entry.value, inner.width - labelWidth - 4),
-        valueStyle,
-      );
-      painter.text(
-        inner.x + 2 + labelWidth,
-        y + 1,
-        truncate(entry.description, inner.width - labelWidth - 4),
-        Style(fg: theme.muted, bg: rowStyle.bg),
-      );
-      painter.hit(
-        Rect(inner.x, y, inner.width, rowHeight + 1),
-        id: 'setting$index',
-        onHover: () => _list.select(index),
-        onWheel: _list.wheel,
-        onPress: () {
-          _list.select(index);
-          if (entry.onActivate != null) {
-            entry.onActivate!();
-          } else {
-            _edit(app, entry);
-          }
-        },
-      );
-      y += rowHeight + 1;
+          inner.x + 2 + labelWidth,
+          y,
+          truncate(entry.value, inner.width - labelWidth - 5),
+          Style(
+              fg: selected || entry.editable ? theme.accentSoft : theme.muted,
+              bg: bg));
+      if (entry.action) {
+        painter.text(inner.right - 2, y, '›', Style(fg: theme.accent, bg: bg));
+      }
+      painter.hit(rect,
+          id: 'setting$index',
+          onHover: () => _list.select(index),
+          onWheel: _list.wheel,
+          onPress: () {
+            _list.select(index);
+            _activate(app, entry);
+          });
     }
-    // Painted last so stray text can never break the frame.
-    painter.drawBox(area, focused: focused, title: '设置');
+    if (detailHeight > 0 && rows.isNotEmpty) {
+      final entry = rows[_list.selected];
+      painter.text(inner.x, inner.bottom - 3, '─' * inner.width,
+          Style(fg: theme.border, bg: theme.panel));
+      final lines = wrapText(entry.description, inner.width - 2);
+      for (var i = 0; i < math.min(2, lines.length); i++) {
+        painter.text(inner.x + 1, inner.bottom - 2 + i, lines[i], muted,
+            maxWidth: inner.width - 2);
+      }
+    }
+    final position = rows.isEmpty ? 0 : _list.selected + 1;
+    painter.drawBox(area,
+        focused: focused, title: '设置  $position/${rows.length}');
+  }
+
+  void _activate(AppContext app, _Row entry) {
+    if (entry.onActivate != null) {
+      entry.onActivate!();
+    } else {
+      _edit(app, entry);
+    }
   }
 
   void _edit(AppContext app, _Row row) {
@@ -333,6 +373,26 @@ class SettingsView extends View {
 
   @override
   bool onKey(AppContext app, KeyEvent event) {
+    final query = _query;
+    if (query != null) {
+      if (event.kind == KeyKind.escape) {
+        _filter(null);
+        return true;
+      }
+      if (event.kind == KeyKind.backspace) {
+        if (query.isNotEmpty) {
+          _filter(String.fromCharCodes(query.runes.toList()..removeLast()));
+        }
+        return true;
+      }
+      if (event.kind == KeyKind.char && !event.ctrl && !event.alt) {
+        _filter(query + (event.char ?? ''));
+        return true;
+      }
+    } else if (event.isChar('/')) {
+      _filter('');
+      return true;
+    }
     final rows = _rows(app);
     if (event.kind == KeyKind.down || event.isChar('j')) {
       _list.moveBy(1);
@@ -351,20 +411,15 @@ class SettingsView extends View {
       return true;
     }
     if (event.kind == KeyKind.pageDown) {
-      _list.wheel(_list.visible - 1);
+      _list.wheel(math.max(1, _list.visible - 1));
       return true;
     }
     if (event.kind == KeyKind.pageUp) {
-      _list.wheel(-(_list.visible - 1));
+      _list.wheel(-math.max(1, _list.visible - 1));
       return true;
     }
     if (event.kind == KeyKind.enter) {
-      final row = rows[_list.selected];
-      if (row.onActivate != null) {
-        row.onActivate!();
-      } else {
-        _edit(app, row);
-      }
+      if (rows.isNotEmpty) _activate(app, rows[_list.selected]);
       return true;
     }
     if (event.isChar('d')) {

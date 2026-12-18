@@ -522,11 +522,13 @@ class App implements AppContext {
 
   void _drawBottomBar(Painter p, int width, int height) {
     final y = height - 1;
-    final help = width < 56
-        ? '? 帮助  q 退出'
-        : _sidebarFocused
-            ? 'Tab 内容区  ? 帮助  q 退出'
-            : 'Esc 导航  ? 帮助  q 退出';
+    final help = !_sidebarFocused && views[_viewIndex].editingText
+        ? '输入关键词'
+        : width < 56
+            ? '? 帮助  q 退出'
+            : _sidebarFocused
+                ? 'Tab 内容区  ? 帮助  q 退出'
+                : 'Esc 导航  ? 帮助  q 退出';
     final helpX = width - textWidth(help) - 1;
     p.fill(Rect(0, y, width, 1), Style(bg: theme.header));
     var x = 1;
@@ -596,6 +598,14 @@ class App implements AppContext {
     }
     if (event.isCtrl('c')) {
       quit();
+      return;
+    }
+    final active = views[_viewIndex];
+    if (!_sidebarFocused &&
+        active.editingText &&
+        event.kind == KeyKind.char &&
+        active.onKey(this, event)) {
+      _dirty = true;
       return;
     }
     if (event.isChar('q')) {
@@ -677,6 +687,7 @@ class App implements AppContext {
     if (event.kind == MouseKind.press && event.button == MouseButton.left) {
       for (final hit in _hits.reversed) {
         if (hit.onPress != null && hit.rect.contains(event.x, event.y)) {
+          if (modal == null) _sidebarFocused = false;
           hit.onPress!();
           _dirty = true;
           return;
@@ -795,6 +806,7 @@ class App implements AppContext {
       (
         '设置',
         const [
+          KeyHint('/', '搜索设置，Esc 清除搜索'),
           KeyHint('Enter', '编辑条目 / 切换主题色 / 明暗模式'),
           KeyHint('d', '重新检测核心'),
           KeyHint('i', '关于'),
@@ -1002,6 +1014,38 @@ class App implements AppContext {
       final pid = await autostart.mainPid();
       if (pid != null) core.adoptPid(pid);
     }
+  }
+
+  @override
+  Future<void> updateGeo() async {
+    final api = apiRef;
+    final reason = geoUnavailable;
+    if (reason != null || api == null) {
+      toast(reason ?? '控制器未连接', level: ToastLevel.warning);
+      return;
+    }
+    final pid = coreStatus?.pid;
+    confirm(
+      title: '更新 GEO 数据库',
+      message: '按当前核心配置更新 GeoSite / GeoIP 数据？',
+      detail: ['控制器 ${api.baseUrl}', '由核心下载，可能需要几分钟。'],
+      confirmLabel: '更新',
+      onConfirm: () => unawaited(_runBusy('更新 GEO 数据库', () async {
+        if (geoUnavailable != null || apiRef != api || coreStatus?.pid != pid) {
+          toast('核心或控制器已变化，请重新确认', level: ToastLevel.warning);
+          return;
+        }
+        try {
+          await api.updateGeo();
+          toast('GEO 数据库更新完成', level: ToastLevel.success);
+        } on ApiException catch (error) {
+          final detail = error.statusCode == 404 || error.statusCode == 405
+              ? '控制器不支持 GEO 更新，请检查内核版本'
+              : error.message;
+          toast('GEO 更新失败：$detail', level: ToastLevel.error);
+        }
+      })),
+    );
   }
 
   @override
